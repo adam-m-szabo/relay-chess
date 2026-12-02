@@ -21,7 +21,8 @@ const meId = () => mode === 'solo' ? 'me' : uid;
 
 const uo = u => { const o = {from:u.slice(0,2), to:u.slice(2,4)}; if (u[4]) o.promotion = u[4]; return o; };
 const build = ms => { const c = new Chess(); for (const u of ms) { if (!c.move(uo(u))) throw new Error('Illegal move in game: ' + u); } return c; };
-const note = t => { const n = $('note'); n.hidden = !t; n.textContent = t || ''; };
+let noteKey = '';
+const note = (t, key = '') => { const n = $('note'); n.hidden = !t; n.textContent = t || ''; noteKey = t ? key : ''; };
 
 /* ---------- engine (Stockfish 10, asm.js, in a worker) ---------- */
 const SF = ['https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js','https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js'];
@@ -135,6 +136,7 @@ function loadGame(id, g) {
 async function nextPosition() {
   $('meta').innerHTML = '<span><span class="spin"></span>Finding you a position…</span>';
   $('act').innerHTML = '';
+  if (noteKey === 'relay') note('');
   if (mode === 'solo') return soloNext();
   try {
     const {data, error} = await sb.rpc('claim_position');
@@ -142,7 +144,7 @@ async function nextPosition() {
     loadGame(data.id, {moves:data.moves, sans:data.sans, by:data.movers});
   } catch (e) {
     console.error(e);
-    note('Couldn’t reach the shared games right now. Check your connection and try again.');
+    note('Couldn’t reach the shared games right now. Check your connection and try again, or switch to Solo.', 'relay');
     $('act').innerHTML = '<button id="retry" class="btn" type="button">Try again</button>'; $('retry').onclick = nextPosition;
   }
 }
@@ -178,7 +180,7 @@ function outcome(c) {
 }
 async function commit(u, san) {
   if (mode === 'solo') {
-    cur.moves.push(u); cur.sans.push(san); cur.by.push('me');
+    cur.moves.push(u); cur.sans.push(san); cur.by.push('me'); cur.botNote = '';
     const g = solo.games.find(x => x && x.id === cur.id);
     if (g) { g.moves = [...cur.moves]; g.sans = [...cur.sans]; g.by = [...cur.by]; g.botNote = ''; }
     saveSolo(); return true;
