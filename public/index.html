@@ -2,119 +2,256 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Relay Chess</title>
 <meta name="description" content="A chess game passed between strangers. Play one move, see how accurate it was, then pass the board on.">
-<meta name="theme-color" content="#211531">
+<meta name="theme-color" content="#ecebe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+  // Apply the saved or system theme before anything is drawn, so the page never flashes.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('relaychess-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,650&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a late-night chess club — friendly, a little theatrical, never stuffy.
-   IDEA: a relay baton — one board passed hand to hand; you hold it for one move.
-   PICTURE: the board itself, large, at the top; the verdict card lands beside it.
-   COLOUR and TYPE: deep plum ground, lilac board, coral accent; four verdict colours. Sora + Noto Symbols pieces.
-   LAYOUT: board + side panel above 900px; stacked board, action, verdict on phones. */
-:root{color-scheme:dark;--bg:#211531;--bg2:#2c1e40;--card:#33244a;--ink:#f6effc;--mute:#c3b2d8;--line:#4a3864;--lt:#e8def5;--dk:#8f6fb8;--acc:#ff7a59;--best:#3fd3a5;--good:#7fb6ff;--inac:#f4c34f;--blun:#ff5d6c}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#3b2658 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.navs{display:flex;gap:10px;flex-wrap:wrap}
-nav button:disabled{opacity:.4;cursor:not-allowed}
-.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px);border-bottom:1px solid var(--line)}
-.brand{font-weight:700;font-size:20px;display:flex;align-items:center;gap:10px}
-.logo{font-family:"Noto Sans Symbols 2",serif;font-size:28px;color:var(--acc);line-height:1}
-nav{display:flex;gap:6px;background:var(--bg2);padding:4px;border-radius:999px}
-nav button{border:0;background:none;padding:8px 18px;min-height:40px;border-radius:999px;color:var(--mute)}
-nav button.on{background:var(--acc);color:#2a1205;font-weight:600}
-.note{margin:12px max(4vw,16px) 0;padding:10px 14px;border-radius:10px;background:#4a2e2a;color:#ffd9cc;font-size:14px}
-main{padding:clamp(16px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
-.stage{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
-@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.boardwrap{max-width:560px;margin:0 auto;width:100%}}
-.meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:10px}
-.meta b{color:var(--ink);font-weight:600}
-.turn{display:inline-flex;align-items:center;gap:8px}
-.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}
-.boardwrap{position:relative}
-.board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -20px #0009,0 0 0 6px #3d2a57}
-.sq{position:relative;display:grid;place-items:center;border:0;padding:0;aspect-ratio:1;font-family:"Noto Sans Symbols 2",serif;font-size:min(9.4vw,52px);line-height:1;user-select:none;-webkit-tap-highlight-color:transparent}
-.sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
-.sq.last.l{background:#f3d9a8}.sq.last.d{background:#c99a66}
-.sq.sel{box-shadow:inset 0 0 0 4px var(--acc)}
-.sq.chk{background:radial-gradient(circle,#ff5d6c 0,#ff5d6c55 45%,transparent 70%),var(--lt)}
-.sq.chk.d{background:radial-gradient(circle,#ff5d6c 0,#ff5d6c55 45%,transparent 70%),var(--dk)}
-.sq.tgt::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:#2a183f55}
-.sq.tgt.cap::after{width:86%;height:86%;background:none;border:5px solid #2a183f55}
-.pc{position:relative;z-index:1;transition:transform .12s}
-.pc.w{color:#fffaf2;-webkit-text-stroke:1.2px #2a1b3a;text-shadow:0 2px 0 #0003}
-.pc.b{color:#1d1326;-webkit-text-stroke:.6px #fff6}
-.sq:active .pc{transform:scale(1.08)}
-.co{position:absolute;font:600 10px Sora,sans-serif;opacity:.7;pointer-events:none}
-.co.f{right:3px;bottom:1px}.co.r{left:3px;top:2px}
-.sq.l .co{color:var(--dk)}.sq.d .co{color:var(--lt)}
-.promo{position:absolute;inset:0;display:grid;place-items:center;background:#211531cc;border-radius:10px;z-index:5}
-.promo>div{display:flex;gap:8px;background:var(--card);padding:12px;border-radius:14px}
-.promo button{width:64px;height:64px;border-radius:10px;border:0;background:var(--lt);font:44px "Noto Sans Symbols 2",serif}
-.side{display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
-h1{font-size:clamp(28px,3.4vw,40px);line-height:1.08;margin:0 0 10px;text-wrap:balance}
-h2{font-size:16px;margin:0 0 10px}
-p{margin:0 0 8px}.mute{color:var(--mute);font-size:14px}
-.act{display:flex;gap:10px;flex-wrap:wrap;align-items:center;min-height:52px}
-.btn{border:0;border-radius:12px;min-height:48px;padding:0 22px;font-weight:600;background:var(--acc);color:#2a1205}
-.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
-.btn:disabled{opacity:.5;cursor:default}
-.hint{color:var(--mute);font-size:15px}
-.res{border-width:2px}
-.vhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.chip{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;color:#160d20}
-.pct{font-size:44px;font-weight:700;line-height:1}
-.pct small{font-size:16px;font-weight:400;color:var(--mute)}
-.facts{font-size:14px;color:var(--mute);margin:6px 0 12px}
-.facts b{color:var(--ink)}
-.why{font-size:16px}
-.coach{font-size:12px;color:var(--mute);margin-top:4px}
-.hist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;max-height:180px;overflow:auto}
-.hist li{white-space:nowrap}.hist .n{color:var(--mute);margin-right:4px}
-.hist .me{color:var(--acc);font-weight:600}
-.spin{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid var(--mute);border-top-color:transparent;animation:r .8s linear infinite;vertical-align:-3px;margin-right:8px}
-@keyframes r{to{transform:rotate(1turn)}}
-@media(prefers-reduced-motion:reduce){.spin{animation:none}.pc{transition:none}}
-.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-@media(max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)}}
-.wide{grid-column:1/-1}
-.huge{font-size:clamp(48px,6vw,80px);overflow-wrap:anywhere;font-weight:700;line-height:1;color:var(--acc)}
-.bar{display:grid;grid-template-columns:96px minmax(0,1fr) 36px;gap:10px;align-items:center;font-size:14px;margin:8px 0}
-.bar i{display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
-.bar i span{display:block;height:100%}
-.bar em{font-style:normal;text-align:right}
-.wdl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
-.wdl div{background:var(--bg2);border-radius:12px;padding:10px 4px}
-.wdl b{display:block;font-size:28px}
-.wdl span{font-size:12px;color:var(--mute)}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
-th{color:var(--mute);font-weight:400}
-td.num{text-align:right;white-space:nowrap}
-.empty{color:var(--mute);font-size:14px;padding:8px 0}
-.foot{text-align:center;color:var(--mute);font-size:13px;padding:24px 16px 40px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+/* Relay Chess — e-ink look.
+   Paper and ink, hairline rules, no gradients. One accent: deep red, used only for
+   possible moves (with a glow) and blunders. Spacing on an 8px scale (4 for fine detail). */
+
+:root {
+  --paper: #ecebe6;  --paper-2: #e2e1db;  --card: #f5f4f0;
+  --ink: #161616;    --ink-2: #44433f;    --mute: #6b6a65;   --rule: #c8c6bf;
+  --sq-l: #f5f4f0;   --sq-d: #bab8b0;     --hatch: rgba(22,22,22,.09);
+  --pw-fill: #fbfaf7; --pw-line: #161616; --pb-fill: #161616; --pb-edge: transparent;
+  --last: rgba(22,22,22,.13);
+  --red: #a10f1e;    --glow: rgba(214,22,44,.55);
+  --best: #2c6b5a;   --good: #36598a;     --inac: #8e6410;   --blun: #a10f1e;
+  --lift-shadow: rgba(0,0,0,.38);
+  --r: 6px;
+  color-scheme: light;
+}
+:root[data-theme=dark] {
+  --paper: #161615;  --paper-2: #1c1c1a;  --card: #1f1f1d;
+  --ink: #e8e6e0;    --ink-2: #c2c0b9;    --mute: #8f8d86;   --rule: #393835;
+  --sq-l: #57564f;   --sq-d: #33322e;     --hatch: rgba(232,230,224,.07);
+  --pw-fill: #efede7; --pw-line: #121211; --pb-fill: #121211; --pb-edge: #a8a69f;
+  --last: rgba(232,230,224,.17);
+  --red: #e3263b;    --glow: rgba(255,44,66,.6);
+  --best: #74c2a9;   --good: #93b4e2;     --inac: #e2b65c;   --blun: #ff6272;
+  --lift-shadow: rgba(0,0,0,.7);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 16px/1.5 Literata, Georgia, serif; font-optical-sizing: auto;
+  overflow-x: clip; min-height: 100vh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.num, .pct, .huge, td.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- header ---------- */
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px 24px; max-width: 1080px; margin: 0 auto; padding: 16px 24px;
+  border-bottom: 1px solid var(--rule);
+}
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 20px; letter-spacing: -.01em; }
+.brand .k { font-family: "Noto Sans Symbols 2", serif; font-size: 24px; line-height: 1; }
+.ctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--r); padding: 2px; background: var(--card); }
+.seg button {
+  border: 0; background: none; min-height: 40px; padding: 0 16px; border-radius: 4px;
+  color: var(--ink-2); font-size: 15px;
+}
+.seg button.on { background: var(--ink); color: var(--paper); font-weight: 500; }
+.seg button:disabled { opacity: .4; cursor: not-allowed; }
+.icon {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  border: 1px solid var(--rule); border-radius: var(--r); background: var(--card);
+}
+.icon svg { width: 20px; height: 20px; }
+:root[data-theme=light] .i-sun, :root[data-theme=dark] .i-moon { display: none; }
+
+.note {
+  max-width: 1080px; margin: 16px auto 0; padding: 12px 16px; border: 1px solid var(--rule);
+  border-left-width: 1px; border-radius: var(--r); background: var(--card); color: var(--ink-2); font-size: 14px;
+  width: calc(100% - 48px);
+}
+
+/* ---------- layout ---------- */
+main { max-width: 1080px; margin: 0 auto; padding: 24px; }
+.stage { display: grid; grid-template-columns: minmax(0, 600px) minmax(280px, 1fr); gap: 32px; align-items: start; }
+.side { display: grid; gap: 16px; }
+@media (max-width: 880px) {
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .boardwrap { max-width: 600px; width: 100%; margin: 0 auto; }
+  .side { max-width: 600px; width: 100%; margin: 0 auto; }
+}
+@media (max-width: 520px) {
+  .top { padding: 12px 16px; }
+  main { padding: 16px 12px; }
+  .note { width: calc(100% - 24px); }
+}
+
+/* ---------- board ---------- */
+.meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; font-size: 14px; color: var(--mute); min-height: 21px; }
+.meta b { color: var(--ink); font-weight: 650; font-size: 16px; }
+.meta .sub { flex-basis: 100%; }
+.turn { display: inline-flex; align-items: center; gap: 8px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ink); }
+.dot.w { background: var(--pw-fill); } .dot.b { background: var(--ink); }
+
+.boardwrap { position: relative; }
+.board {
+  display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%;
+  border: 2px solid var(--ink); border-radius: 2px; background: var(--sq-l);
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.sq {
+  position: relative; display: block; border: 0; padding: 0; margin: 0; aspect-ratio: 1;
+  background: var(--sq-l); -webkit-tap-highlight-color: transparent;
+}
+.sq.d { background: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 4px), var(--sq-d); }
+.sq.last::before { content: ""; position: absolute; inset: 0; background: var(--last); }
+.sq.chk::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--glow) 0, transparent 68%); }
+
+/* pieces: an SVG per square, measured so the ink sits exactly in the middle */
+.pc { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; pointer-events: none; }
+.pc text { font-family: "Noto Sans Symbols 2", serif; }
+.pc .base { fill: var(--pw-fill); }
+.pc .line { fill: var(--pw-line); }
+.pc.b .solid { fill: var(--pb-fill); stroke: var(--pb-edge); stroke-width: 1.6px; paint-order: stroke; }
+
+/* selected piece lifts off the board */
+.sq.sel .pc { animation: lift .16s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes lift {
+  to { transform: translateY(-7%) scale(1.1); filter: drop-shadow(0 7px 5px var(--lift-shadow)); }
+}
+.sq.sel::after {
+  content: ""; position: absolute; left: 22%; right: 22%; bottom: 9%; height: 9%;
+  border-radius: 50%; background: var(--lift-shadow); opacity: .35; filter: blur(3px);
+}
+
+/* possible moves: deep red, glowing */
+.sq.tgt::after {
+  content: ""; position: absolute; z-index: 2; left: 50%; top: 50%; width: 24%; height: 24%;
+  transform: translate(-50%, -50%); border-radius: 50%; background: var(--red);
+  box-shadow: 0 0 10px 3px var(--glow), 0 0 2px 1px var(--glow);
+  animation: glow 1.8s ease-in-out infinite alternate;
+}
+.sq.tgt.cap::after {
+  width: 86%; height: 86%; background: transparent; border: 3px solid var(--red);
+  box-shadow: 0 0 12px 2px var(--glow), inset 0 0 10px 1px var(--glow);
+}
+@keyframes glow { from { opacity: .82; } to { opacity: 1; filter: brightness(1.15); } }
+@media (hover: hover) { .sq.tgt:hover::after { filter: brightness(1.25); } }
+
+.co { position: absolute; z-index: 3; font: 500 11px/1 Literata, serif; pointer-events: none; color: var(--mute); }
+.co.f { right: 4px; bottom: 3px; } .co.r { left: 4px; top: 4px; }
+
+.promo { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 78%, transparent); }
+.promo > div { display: flex; gap: 8px; padding: 12px; background: var(--card); border: 1px solid var(--ink); border-radius: var(--r); }
+.promo button { position: relative; width: 64px; height: 64px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sq-l); }
+
+/* ---------- side panel ---------- */
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: var(--r); padding: 24px; }
+h1 { font-size: clamp(28px, 3.2vw, 36px); line-height: 1.1; font-weight: 650; letter-spacing: -.015em; margin: 0 0 12px; text-wrap: balance; }
+h2 { font-size: 15px; font-weight: 650; margin: 0 0 12px; }
+p { margin: 0 0 8px; } p:last-child { margin-bottom: 0; }
+.mute { color: var(--mute); font-size: 14px; }
+
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; }
+.btn {
+  min-height: 48px; padding: 0 24px; border-radius: var(--r); border: 1px solid var(--ink);
+  background: var(--ink); color: var(--paper); font-weight: 500; font-size: 16px;
+}
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn:not(:disabled):active { transform: translateY(1px); }
+.hint { color: var(--mute); font-size: 15px; }
+
+.vhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.chip { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--paper); background: var(--mute); white-space: nowrap; }
+.pct { font-size: 40px; font-weight: 650; line-height: 1; letter-spacing: -.02em; }
+.pct small { font-size: 15px; font-weight: 400; color: var(--mute); letter-spacing: 0; margin-left: 2px; }
+.facts { font-size: 14px; color: var(--mute); margin: 0 0 16px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+.facts b { color: var(--ink); font-weight: 650; }
+.why { font-size: 16px; line-height: 1.55; }
+.res .act { margin-top: 16px; }
+
+.hist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 15px; max-height: 176px; overflow: auto; }
+.hist li { white-space: nowrap; }
+.hist .n { color: var(--mute); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.hist .me { font-weight: 650; text-decoration: underline; text-decoration-color: var(--red); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.empty { color: var(--mute); font-size: 14px; }
+
+.spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--rule); border-top-color: var(--ink); animation: r .8s linear infinite; vertical-align: -2px; margin-right: 8px; }
+@keyframes r { to { transform: rotate(1turn); } }
+
+/* ---------- profile ---------- */
+.pgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.wide { grid-column: 1 / -1; }
+@media (max-width: 880px) { .pgrid { grid-template-columns: minmax(0, 1fr); } }
+.huge { font-size: clamp(48px, 6vw, 72px); font-weight: 650; line-height: 1; letter-spacing: -.03em; margin-bottom: 8px; overflow-wrap: anywhere; }
+.bar { display: grid; grid-template-columns: 92px minmax(0, 1fr) 32px; gap: 12px; align-items: center; font-size: 14px; margin: 8px 0; }
+.bar i { display: block; height: 8px; border-radius: 4px; background: var(--paper-2); border: 1px solid var(--rule); overflow: hidden; }
+.bar i span { display: block; height: 100%; }
+.bar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.wdl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.wdl div { border: 1px solid var(--rule); border-radius: 4px; padding: 12px 4px; }
+.wdl b { display: block; font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.wdl span { font-size: 12px; color: var(--mute); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--rule); }
+th { color: var(--mute); font-weight: 400; font-size: 13px; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td .chip { font-size: 12px; padding: 2px 10px; }
+@media (max-width: 600px) {
+  .stack thead { display: none; }
+  .stack tr { display: grid; padding-block: 8px; border-bottom: 1px solid var(--rule); }
+  .stack td { display: flow-root; border: 0; padding: 4px 0; padding-inline-start: 8em; text-align: start; }
+  .stack td::before { content: attr(data-l); float: inline-start; width: 7.5em; margin-inline-start: -8em; color: var(--mute); font-size: 13px; }
+  .stack td.num { text-align: start; }
+}
+
+.foot { max-width: 1080px; margin: 0 auto; padding: 24px 24px 48px; text-align: center; color: var(--mute); font-size: 13px; border-top: 1px solid var(--rule); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sq.sel .pc { animation-duration: .01s; }
+  .sq.tgt::after, .spin { animation: none; }
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo">&#9822;&#xFE0E;</span>Relay Chess</div>
-  <div class="navs"><nav aria-label="Mode"><button id="mRelay" type="button">Relay</button><button id="mSolo" type="button">Solo</button></nav>
-  <nav aria-label="View"><button id="tPlay" class="on" type="button">Play</button><button id="tProf" type="button">Profile</button></nav></div>
+  <div class="brand"><span class="k" aria-hidden="true">&#9822;&#xFE0E;</span>Relay Chess</div>
+  <div class="ctrls">
+    <div class="seg" role="group" aria-label="Mode"><button id="mRelay" type="button">Relay</button><button id="mSolo" type="button">Solo</button></div>
+    <div class="seg" role="group" aria-label="View"><button id="tPlay" class="on" type="button">Play</button><button id="tProf" type="button">Profile</button></div>
+    <button id="theme" class="icon" type="button" aria-label="Switch between light and dark">
+      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </div>
 </header>
-<div id="note" class="note" hidden></div>
+<div id="note" class="note" role="status" hidden></div>
 <main>
 <section id="vPlay">
   <div class="stage">
@@ -124,19 +261,18 @@ td.num{text-align:right;white-space:nowrap}
       <div id="promo" class="promo" hidden><div id="promoBtns"></div></div>
     </div>
     <div class="side">
+      <div id="act" class="act"><span class="hint">Loading the board…</span></div>
+      <div id="res" class="card res" hidden aria-live="polite">
+        <div class="vhead"><span id="chip" class="chip"></span><div class="pct" id="pct"></div></div>
+        <p id="facts" class="facts"></p>
+        <p id="why" class="why"></p>
+        <p id="end" class="why" hidden></p>
+        <div class="act"><button id="next" class="btn" type="button" disabled>Next position</button></div>
+      </div>
       <div id="intro" class="card">
         <h1>One move. Then pass it on.</h1>
         <p id="introP">Every game here is built by strangers, one move each. Play the best move you can for the side to move. Then the board goes to someone else and you find out how good your move was.</p>
         <p class="mute">No account, no clock, no skipping. Tap a piece, then tap where it should go.</p>
-      </div>
-      <div id="act" class="act"><span class="hint">Loading the board…</span></div>
-      <div id="res" class="card res" hidden>
-        <div class="vhead"><span id="chip" class="chip"></span><div class="pct" id="pct"></div></div>
-        <div id="facts" class="facts"></div>
-        <p id="why" class="why"></p>
-        <div id="coach" class="coach"></div>
-        <p id="end" class="why" hidden></p>
-        <div class="act" style="margin-top:10px"><button id="next" class="btn" type="button" disabled>Next position</button></div>
       </div>
       <div class="card"><h2>Moves in this game</h2><ol id="hist" class="hist"></ol><p id="histE" class="empty">No moves yet. You're opening this game.</p></div>
     </div>
@@ -144,14 +280,13 @@ td.num{text-align:right;white-space:nowrap}
 </section>
 <section id="vProf" hidden>
   <div class="pgrid">
-    <p id="pMode" class="mute wide" style="margin:0"></p>
-    <p id="pComm" class="mute wide" style="margin:0"></p>
+    <div class="wide"><p id="pMode" class="mute"></p><p id="pComm" class="mute"></p></div>
     <div class="card"><div id="pAcc" class="huge">–</div><p>average accuracy</p><p id="pMoves" class="mute"></p></div>
     <div class="card"><h2>Your moves by rating</h2><div id="pBars"></div></div>
-    <div class="card"><h2>Games you played in</h2><div id="pGames" class="wdl"></div><p class="mute" style="margin-top:10px">Counted for the side you first played in each game.</p></div>
+    <div class="card"><h2>Games you played in</h2><div id="pGames" class="wdl"></div><p class="mute" style="margin-top:12px">Counted for the side you first played in each game.</p></div>
     <div class="card wide"><h2>Recent moves</h2>
       <table class="stack"><thead><tr><th>Move</th><th>Rating</th><th>Best was</th><th class="num">Accuracy</th><th class="num">When</th></tr></thead><tbody id="pRecent"></tbody></table>
-      <p id="pEmpty" class="empty">Play your first move to start your profile.</p>
+      <p id="pEmpty" class="empty" style="margin-top:12px">Play your first move to start your profile.</p>
     </div>
     <div class="wide"><button id="pReset" class="btn ghost" type="button" hidden>Clear solo practice</button></div>
   </div>

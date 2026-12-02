@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#211531"/>
-  <g transform="translate(96 96)">
-    <rect width="160" height="160" fill="#e8def5"/>
-    <rect x="160" width="160" height="160" fill="#8f6fb8"/>
-    <rect y="160" width="160" height="160" fill="#8f6fb8"/>
-    <rect x="160" y="160" width="160" height="160" fill="#e8def5"/>
+  <rect width="512" height="512" rx="112" fill="#ecebe6"/>
+  <g transform="translate(96 96)" stroke="#161616" stroke-width="8">
+    <rect width="320" height="320" fill="#f5f4f0"/>
+    <rect x="160" width="160" height="160" fill="#bab8b0" stroke="none"/>
+    <rect y="160" width="160" height="160" fill="#bab8b0" stroke="none"/>
+    <rect width="320" height="320" fill="none"/>
   </g>
-  <!-- a simple knight silhouette passing over the board -->
-  <path fill="#ff7a59" d="M206 392h150v-34c0-56-18-98-46-136l12-36-36 12-14-22-12 30c-40 18-68 52-80 98l30 16 26-30 20 10c-22 28-46 52-50 92z"/>
-  <circle cx="300" cy="206" r="9" fill="#211531"/>
+  <circle cx="336" cy="176" r="30" fill="#a10f1e"/>
+  <circle cx="336" cy="176" r="46" fill="none" stroke="#a10f1e" stroke-opacity=".35" stroke-width="10"/>
+  <path fill="#161616" d="M150 392h140v-30c0-52-17-92-43-127l11-33-33 11-13-20-11 28c-37 17-63 48-74 91l28 15 24-28 19 9c-20 26-43 49-48 84z"/>
 </svg>

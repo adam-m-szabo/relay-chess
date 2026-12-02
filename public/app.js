@@ -7,6 +7,33 @@ const GLY = {k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const PNAME = {k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
 const LAB = {best:['Best','var(--best)'],good:['Good','var(--good)'],inaccuracy:['Inaccuracy','var(--inac)'],blunder:['Blunder','var(--blun)']};
 const FILES = 'abcdefgh';
+/* Pieces are drawn as SVG text. Each symbol is measured once the font has loaded, so its
+   ink is placed exactly in the centre of the square, whatever the platform's font metrics. */
+const OUT = {k:'\u2654',q:'\u2655',r:'\u2656',b:'\u2657',n:'\u2658',p:'\u2659'};
+const FS = 78;
+let GPOS = null;
+function measurePieces() {
+  try {
+    const c = document.createElement('canvas').getContext('2d');
+    c.font = `${FS}px "Noto Sans Symbols 2"`;
+    const out = {};
+    for (const t in GLY) {
+      const m = c.measureText(GLY[t]);
+      const a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent, l = m.actualBoundingBoxLeft, r = m.actualBoundingBoxRight;
+      if (!(a + d > 10) || !(l + r > 10)) return null;
+      out[t] = {x: 50 + (l - r) / 2, y: 50 + (a - d) / 2};
+    }
+    return out;
+  } catch (e) { return null; }
+}
+function pieceSvg(type, color) {
+  const g = (GPOS && GPOS[type]) || {x: 50 - FS * .37, y: 50 + FS * .34};
+  const at = `x="${g.x.toFixed(2)}" y="${g.y.toFixed(2)}" font-size="${FS}"`;
+  return `<svg class="pc ${color}" viewBox="0 0 100 100" aria-hidden="true">` +
+    (color === 'w'
+      ? `<text class="base" ${at}>${GLY[type]}\uFE0E</text><text class="line" ${at}>${OUT[type]}\uFE0E</text>`
+      : `<text class="solid" ${at}>${GLY[type]}\uFE0E</text>`) + `</svg>`;
+}
 
 let sb = null, uid = null, mode = 'solo';
 let cur = null, chess = null, orient = 'w', sel = null, pending = null, locked = false, pre = null, busy = false;
@@ -83,7 +110,7 @@ function render() {
     if (tg.has(sq)) cls += ' tgt' + (tg.get(sq) ? ' cap' : '');
     const lab = p ? `${p.color === 'w' ? 'White' : 'Black'} ${PNAME[p.type]} on ${sq}` : sq;
     h += `<button type="button" class="${cls}" data-sq="${sq}" aria-label="${lab}">` +
-      (p ? `<span class="pc ${p.color}">${GLY[p.type]}︎</span>` : '') +
+      (p ? pieceSvg(p.type, p.color) : '') +
       (i === 7 ? `<span class="co f">${f}</span>` : '') + (j === 0 ? `<span class="co r">${r}</span>` : '') + `</button>`;
   }
   b.innerHTML = h;
@@ -102,7 +129,7 @@ $('board').addEventListener('click', e => {
 });
 function askPromo(from, to, c) {
   const box = $('promoBtns');
-  box.innerHTML = ['q','r','b','n'].map(t => `<button type="button" data-p="${t}" aria-label="Promote to ${PNAME[t]}"><span class="pc ${c}">${GLY[t]}︎</span></button>`).join('');
+  box.innerHTML = ['q','r','b','n'].map(t => `<button type="button" data-p="${t}" aria-label="Promote to ${PNAME[t]}">${pieceSvg(t, c)}</button>`).join('');
   $('promo').hidden = false;
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return; $('promo').hidden = true; pending = {from, to, promotion:b.dataset.p}; sel = null; render(); showAct(); };
 }
@@ -117,12 +144,12 @@ function showAct() {
 }
 function showMeta() {
   const t = chess.turn(), n = mode === 'solo' ? cur.by.length : new Set(cur.by).size;
-  $('meta').innerHTML = `<span class="turn"><span class="dot" style="background:${t === 'w' ? '#fffaf2' : '#1d1326'}"></span><b>${t === 'w' ? 'White' : 'Black'} to play</b></span>` +
+  $('meta').innerHTML = `<span class="turn"><span class="dot ${t}"></span><b>${t === 'w' ? 'White' : 'Black'} to play</b></span>` +
     `<span>Game ${esc(String(cur.id).slice(-4).toUpperCase())} · move ${Math.floor(cur.moves.length / 2) + 1} · ${n} ${n === 1 ? 'player' : 'players'} so far</span>`;
   const sans = cur.sans || [];
   $('histE').hidden = sans.length > 0;
   $('hist').innerHTML = sans.map((s, i) => `<li class="${cur.by[i] === meId() ? 'me' : ''}">${i % 2 === 0 ? `<span class="n">${i / 2 + 1}.</span>` : ''}${esc(s)}</li>`).join('');
-  if (cur.botNote) $('meta').insertAdjacentHTML('beforeend', `<span style="flex-basis:100%">${esc(cur.botNote)}</span>`);
+  if (cur.botNote) $('meta').insertAdjacentHTML('beforeend', `<span class="sub">${esc(cur.botNote)}</span>`);
   const h = $('hist'); h.scrollTop = h.scrollHeight;
 }
 function loadGame(id, g) {
@@ -341,6 +368,17 @@ function setMode(m, quiet) {
   nextPosition();
 }
 $('mRelay').onclick = () => setMode('relay'); $('mSolo').onclick = () => setMode('solo');
+$('theme').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('relaychess-theme', t); } catch (e) {}
+};
+if (document.fonts && document.fonts.load) {
+  document.fonts.load(`${FS}px "Noto Sans Symbols 2"`, '\u265A\u2654').then(() => {
+    GPOS = measurePieces();
+    if (chess) render();
+  }).catch(() => {});
+}
 
 (async () => {
   startEngine();
