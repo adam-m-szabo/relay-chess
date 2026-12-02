@@ -135,6 +135,7 @@ function askPromo(from, to, c) {
 }
 function showAct() {
   const a = $('act');
+  a.hidden = locked;
   if (locked) { a.innerHTML = ''; return; }
   if (pending) {
     const san = new Chess(chess.fen()).move(uo(pending.from + pending.to + (pending.promotion || ''))).san;
@@ -162,7 +163,7 @@ function loadGame(id, g) {
 /* ---------- relay: the database hands out positions ---------- */
 async function nextPosition() {
   $('meta').innerHTML = '<span><span class="spin"></span>Finding you a position…</span>';
-  $('act').innerHTML = '';
+  $('act').innerHTML = ''; $('act').hidden = false;
   if (noteKey === 'relay') note('');
   if (mode === 'solo') return soloNext();
   try {
@@ -227,8 +228,9 @@ async function submit() {
   const fenB = chess.fen(), color = chess.turn(), nLegal = chess.moves().length, ply = cur.moves.length;
   const mv = chess.move(uo(u)); pending = null; locked = true; showAct(); render();
   $('intro').hidden = true;
-  const res = $('res'); res.hidden = false; res.style.borderColor = 'var(--line)';
-  $('chip').textContent = 'Rating…'; $('chip').style.background = 'var(--line)'; $('pct').innerHTML = '<span class="spin"></span>';
+  const res = $('res'); res.hidden = false; res.style.borderColor = 'var(--rule)';
+  if (matchMedia('(max-width: 880px)').matches) requestAnimationFrame(() => res.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest'}));
+  $('chip').textContent = 'Rating…'; $('chip').style.background = 'var(--mute)'; $('pct').innerHTML = '<span class="spin"></span>';
   $('facts').textContent = ''; $('why').textContent = 'Passing the board on and checking your move…'; $('end').hidden = true; $('next').disabled = true;
   let ok = false; try { ok = await commit(u, mv.san); } catch (e) { ok = false; }
   $('next').onclick = nextPosition;
