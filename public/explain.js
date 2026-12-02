@@ -97,7 +97,7 @@
     if (threatened.length) {
       const still = hangingList(res.fen, me).map(h => h.sq);
       const saved = threatened.find(h => (h.sq === m.from ? !still.includes(m.to) : !still.includes(h.sq)));
-      if (saved) out.push(saved.sq === m.from ? `moves the ${NAME[saved.type]} out of danger` : `protects the ${at(saved.type, saved.sq)}, which was under attack`);
+      if (saved) out.push(saved.sq === m.from ? `moves the ${NAME[saved.type]} out of danger` : `defends the attacked ${NAME[saved.type]} on ${saved.sq}`);
     }
     // plans and principles
     if (!out.length || out.length < 2) {
@@ -203,8 +203,9 @@
       return open + what + better;
     }
     const probs = problems(fenB, uci, ctx);
+    const swung = (ctx.before > 50 && ctx.after < -50) || ctx.after <= -300;
     const open = label === 'blunder'
-      ? pick(['A costly mistake.', 'A serious error.', 'This one hurts.', 'That changes the game.'], seed)
+      ? (swung ? pick(['A costly mistake.', 'A serious error.', 'This one hurts.', 'That changes the game.'], seed) : pick(['A real mistake.', 'A big slip.', 'This throws away a lot.'], seed))
       : (ctx.before > 50 ? pick(['This gives away part of your advantage.', 'Not the most precise.', 'A small slip.'], seed) : pick(['A slight misstep.', 'There was something better here.', 'Not the most precise.'], seed));
     let why;
     if (mateFor && ctx.after < 1000) why = ` You had a forced checkmate here, and this move lets it go.`;
