@@ -313,7 +313,7 @@ async function renderProfile() {
   if (error || !s) { note('Couldn’t load your profile just now.'); return; }
   paintProfile({moves:s.moves, avg:s.avg, counts:s.counts || {}, won:s.won, drawn:s.drawn, lost:s.lost, ongoing:s.ongoing,
     recent:(s.recent || []).map(r => ({san:r.san, color:r.color, best:r.best_san, label:r.label, acc:r.accuracy, at:Date.parse(r.created_at)}))});
-  if (c) $('pComm').textContent = `Community: ${c.players} ${c.players === 1 ? 'player' : 'players'} · ${c.moves_today} moves in the last 24 h · ${c.games_active} games in progress · ${c.games_finished} finished`;
+  if (c) $('pComm').textContent = `Community: ${c.players} ${c.players === 1 ? 'player' : 'players'} · ${c.moves_today} ${c.moves_today === 1 ? 'move' : 'moves'} in the last 24 h · ${c.games_active} games in progress · ${c.games_finished} finished`;
 }
 
 /* ---------- tabs, modes and start-up ---------- */
