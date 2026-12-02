@@ -1,0 +1,12 @@
+{
+  "name": "Relay Chess",
+  "short_name": "Relay Chess",
+  "description": "A chess game passed between strangers. Play one move, see how accurate it was, then pass the board on.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#211531",
+  "theme_color": "#211531",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

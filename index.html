@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay Chess</title>
+<meta name="description" content="A chess game passed between strangers. Play one move, see how accurate it was, then pass the board on.">
+<meta name="theme-color" content="#211531">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a late-night chess club — friendly, a little theatrical, never stuffy.
+   IDEA: a relay baton — one board passed hand to hand; you hold it for one move.
+   PICTURE: the board itself, large, at the top; the verdict card lands beside it.
+   COLOUR and TYPE: deep plum ground, lilac board, coral accent; four verdict colours. Sora + Noto Symbols pieces.
+   LAYOUT: board + side panel above 900px; stacked board, action, verdict on phones. */
+:root{color-scheme:dark;--bg:#211531;--bg2:#2c1e40;--card:#33244a;--ink:#f6effc;--mute:#c3b2d8;--line:#4a3864;--lt:#e8def5;--dk:#8f6fb8;--acc:#ff7a59;--best:#3fd3a5;--good:#7fb6ff;--inac:#f4c34f;--blun:#ff5d6c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#3b2658 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.navs{display:flex;gap:10px;flex-wrap:wrap}
+nav button:disabled{opacity:.4;cursor:not-allowed}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:20px;display:flex;align-items:center;gap:10px}
+.logo{font-family:"Noto Sans Symbols 2",serif;font-size:28px;color:var(--acc);line-height:1}
+nav{display:flex;gap:6px;background:var(--bg2);padding:4px;border-radius:999px}
+nav button{border:0;background:none;padding:8px 18px;min-height:40px;border-radius:999px;color:var(--mute)}
+nav button.on{background:var(--acc);color:#2a1205;font-weight:600}
+.note{margin:12px max(4vw,16px) 0;padding:10px 14px;border-radius:10px;background:#4a2e2a;color:#ffd9cc;font-size:14px}
+main{padding:clamp(16px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+.stage{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.boardwrap{max-width:560px;margin:0 auto;width:100%}}
+.meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:10px}
+.meta b{color:var(--ink);font-weight:600}
+.turn{display:inline-flex;align-items:center;gap:8px}
+.dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}
+.boardwrap{position:relative}
+.board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -20px #0009,0 0 0 6px #3d2a57}
+.sq{position:relative;display:grid;place-items:center;border:0;padding:0;aspect-ratio:1;font-family:"Noto Sans Symbols 2",serif;font-size:min(9.4vw,52px);line-height:1;user-select:none;-webkit-tap-highlight-color:transparent}
+.sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
+.sq.last.l{background:#f3d9a8}.sq.last.d{background:#c99a66}
+.sq.sel{box-shadow:inset 0 0 0 4px var(--acc)}
+.sq.chk{background:radial-gradient(circle,#ff5d6c 0,#ff5d6c55 45%,transparent 70%),var(--lt)}
+.sq.chk.d{background:radial-gradient(circle,#ff5d6c 0,#ff5d6c55 45%,transparent 70%),var(--dk)}
+.sq.tgt::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:#2a183f55}
+.sq.tgt.cap::after{width:86%;height:86%;background:none;border:5px solid #2a183f55}
+.pc{position:relative;z-index:1;transition:transform .12s}
+.pc.w{color:#fffaf2;-webkit-text-stroke:1.2px #2a1b3a;text-shadow:0 2px 0 #0003}
+.pc.b{color:#1d1326;-webkit-text-stroke:.6px #fff6}
+.sq:active .pc{transform:scale(1.08)}
+.co{position:absolute;font:600 10px Sora,sans-serif;opacity:.7;pointer-events:none}
+.co.f{right:3px;bottom:1px}.co.r{left:3px;top:2px}
+.sq.l .co{color:var(--dk)}.sq.d .co{color:var(--lt)}
+.promo{position:absolute;inset:0;display:grid;place-items:center;background:#211531cc;border-radius:10px;z-index:5}
+.promo>div{display:flex;gap:8px;background:var(--card);padding:12px;border-radius:14px}
+.promo button{width:64px;height:64px;border-radius:10px;border:0;background:var(--lt);font:44px "Noto Sans Symbols 2",serif}
+.side{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+h1{font-size:clamp(28px,3.4vw,40px);line-height:1.08;margin:0 0 10px;text-wrap:balance}
+h2{font-size:16px;margin:0 0 10px}
+p{margin:0 0 8px}.mute{color:var(--mute);font-size:14px}
+.act{display:flex;gap:10px;flex-wrap:wrap;align-items:center;min-height:52px}
+.btn{border:0;border-radius:12px;min-height:48px;padding:0 22px;font-weight:600;background:var(--acc);color:#2a1205}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.hint{color:var(--mute);font-size:15px}
+.res{border-width:2px}
+.vhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.chip{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;color:#160d20}
+.pct{font-size:44px;font-weight:700;line-height:1}
+.pct small{font-size:16px;font-weight:400;color:var(--mute)}
+.facts{font-size:14px;color:var(--mute);margin:6px 0 12px}
+.facts b{color:var(--ink)}
+.why{font-size:16px}
+.coach{font-size:12px;color:var(--mute);margin-top:4px}
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;max-height:180px;overflow:auto}
+.hist li{white-space:nowrap}.hist .n{color:var(--mute);margin-right:4px}
+.hist .me{color:var(--acc);font-weight:600}
+.spin{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid var(--mute);border-top-color:transparent;animation:r .8s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes r{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}.pc{transition:none}}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+.wide{grid-column:1/-1}
+.huge{font-size:clamp(56px,9vw,96px);font-weight:700;line-height:1;color:var(--acc)}
+.bar{display:grid;grid-template-columns:96px minmax(0,1fr) 36px;gap:10px;align-items:center;font-size:14px;margin:8px 0}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i span{display:block;height:100%}
+.bar em{font-style:normal;text-align:right}
+.wdl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
+.wdl div{background:var(--bg2);border-radius:12px;padding:10px 4px}
+.wdl b{display:block;font-size:28px}
+.wdl span{font-size:12px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:400}
+td.num{text-align:right;white-space:nowrap}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.foot{text-align:center;color:var(--mute);font-size:13px;padding:24px 16px 40px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">&#9822;&#xFE0E;</span>Relay Chess</div>
+  <div class="navs"><nav aria-label="Mode"><button id="mRelay" type="button">Relay</button><button id="mSolo" type="button">Solo</button></nav>
+  <nav aria-label="View"><button id="tPlay" class="on" type="button">Play</button><button id="tProf" type="button">Profile</button></nav></div>
+</header>
+<div id="note" class="note" hidden></div>
+<main>
+<section id="vPlay">
+  <div class="stage">
+    <div class="boardwrap">
+      <div id="meta" class="meta"><span><span class="spin"></span>Finding you a position…</span></div>
+      <div id="board" class="board" aria-label="Chess board"></div>
+      <div id="promo" class="promo" hidden><div id="promoBtns"></div></div>
+    </div>
+    <div class="side">
+      <div id="intro" class="card">
+        <h1>One move. Then pass it on.</h1>
+        <p id="introP">Every game here is built by strangers, one move each. Play the best move you can for the side to move. Then the board goes to someone else and you find out how good your move was.</p>
+        <p class="mute">No account, no clock, no skipping. Tap a piece, then tap where it should go.</p>
+      </div>
+      <div id="act" class="act"><span class="hint">Loading the board…</span></div>
+      <div id="res" class="card res" hidden>
+        <div class="vhead"><span id="chip" class="chip"></span><div class="pct" id="pct"></div></div>
+        <div id="facts" class="facts"></div>
+        <p id="why" class="why"></p>
+        <div id="coach" class="coach"></div>
+        <p id="end" class="why" hidden></p>
+        <div class="act" style="margin-top:10px"><button id="next" class="btn" type="button" disabled>Next position</button></div>
+      </div>
+      <div class="card"><h2>Moves in this game</h2><ol id="hist" class="hist"></ol><p id="histE" class="empty">No moves yet. You're opening this game.</p></div>
+    </div>
+  </div>
+</section>
+<section id="vProf" hidden>
+  <div class="pgrid">
+    <p id="pMode" class="mute wide" style="margin:0"></p>
+    <p id="pComm" class="mute wide" style="margin:0"></p>
+    <div class="card"><div id="pAcc" class="huge">–</div><p>average accuracy</p><p id="pMoves" class="mute"></p></div>
+    <div class="card"><h2>Your moves by rating</h2><div id="pBars"></div></div>
+    <div class="card"><h2>Games you played in</h2><div id="pGames" class="wdl"></div><p class="mute" style="margin-top:10px">Counted for the side you first played in each game.</p></div>
+    <div class="card wide"><h2>Recent moves</h2>
+      <table class="stack"><thead><tr><th>Move</th><th>Rating</th><th>Best was</th><th class="num">Accuracy</th><th class="num">When</th></tr></thead><tbody id="pRecent"></tbody></table>
+      <p id="pEmpty" class="empty">Play your first move to start your profile.</p>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="foot">Relay Chess · moves rated by Stockfish in your browser</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

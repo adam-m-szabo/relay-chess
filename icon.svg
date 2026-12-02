@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#211531"/>
+  <g transform="translate(96 96)">
+    <rect width="160" height="160" fill="#e8def5"/>
+    <rect x="160" width="160" height="160" fill="#8f6fb8"/>
+    <rect y="160" width="160" height="160" fill="#8f6fb8"/>
+    <rect x="160" y="160" width="160" height="160" fill="#e8def5"/>
+  </g>
+  <!-- a simple knight silhouette passing over the board -->
+  <path fill="#ff7a59" d="M206 392h150v-34c0-56-18-98-46-136l12-36-36 12-14-22-12 30c-40 18-68 52-80 98l30 16 26-30 20 10c-22 28-46 52-50 92z"/>
+  <circle cx="300" cy="206" r="9" fill="#211531"/>
+</svg>

@@ -1,0 +1,30 @@
+# Relay Chess
+
+A chess game passed between strangers. Each player gets a position from a shared game, plays one move, and sees how accurate it was. Then the board goes to someone else.
+
+- **Relay**: shared games stored in Supabase. Players are signed in as guests automatically; no account needed.
+- **Solo**: practice on your own device. The engine plays the other players' moves at random strengths.
+
+## How it works
+
+| Part | Where it runs |
+|---|---|
+| The website (`index.html`, `app.js`) | Cloudflare Pages, static files, no build step |
+| Chess rules | [chess.js](https://github.com/jhlywa/chess.js) 0.10.3, loaded from cdnjs |
+| Move analysis | Stockfish 10 (asm.js), in a Web Worker in the player's browser |
+| Games, ratings, guest accounts | Supabase (Postgres + Auth with anonymous sign-ins) |
+
+Scoring uses the Lichess formulas: the win-% drop caused by the move gives the accuracy (0–100) and the label (Best under 2, Good under 6, Inaccuracy under 15, Blunder 15 or more).
+
+## Setup
+
+1. **Database**: in Supabase, open SQL Editor → New query, paste `supabase/schema.sql`, and click Run. It is safe to run again after changes.
+2. **Guest play**: in Supabase, go to Authentication → Sign In / Providers and turn on *Allow anonymous sign-ins*.
+3. **Config**: `config.js` holds the Supabase project URL and publishable key. Both are public by design.
+4. **Hosting**: in Cloudflare, go to Workers & Pages → Create → Pages → Connect to Git, and pick this repository. Use framework preset *None*, leave the build command empty, and set the output directory to `/`.
+
+## Rules you can tune
+
+In `supabase/schema.sql`:
+- `_repeat_gap()`: how many moves by others must come before a player gets the same game again (default 4).
+- `_claim_ttl()`: how long an untouched position stays reserved for its player (default 24 hours).
