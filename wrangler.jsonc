@@ -1,0 +1,8 @@
+// Cloudflare settings: serve the files in ./public as a static website.
+{
+  "name": "relay-chess",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./public"
+  }
+}

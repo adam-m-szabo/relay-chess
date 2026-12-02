@@ -9,7 +9,7 @@ A chess game passed between strangers. Each player gets a position from a shared
 
 | Part | Where it runs |
 |---|---|
-| The website (`index.html`, `app.js`) | Cloudflare Pages, static files, no build step |
+| The website (`public/`) | Cloudflare Workers static assets (`wrangler.jsonc`), no build step |
 | Chess rules | [chess.js](https://github.com/jhlywa/chess.js) 0.10.3, loaded from cdnjs |
 | Move analysis | Stockfish 10 (asm.js), in a Web Worker in the player's browser |
 | Games, ratings, guest accounts | Supabase (Postgres + Auth with anonymous sign-ins) |
@@ -20,8 +20,8 @@ Scoring uses the Lichess formulas: the win-% drop caused by the move gives the a
 
 1. **Database**: in Supabase, open SQL Editor → New query, paste `supabase/schema.sql`, and click Run. It is safe to run again after changes.
 2. **Guest play**: in Supabase, go to Authentication → Sign In / Providers and turn on *Allow anonymous sign-ins*.
-3. **Config**: `config.js` holds the Supabase project URL and publishable key. Both are public by design.
-4. **Hosting**: in Cloudflare, go to Workers & Pages → Create → Pages → Connect to Git, and pick this repository. Use framework preset *None*, leave the build command empty, and set the output directory to `/`.
+3. **Config**: `public/config.js` holds the Supabase project URL and publishable key. Both are public by design.
+4. **Hosting**: in Cloudflare, go to Compute → Workers & Pages → Create application, import this repository, leave the build command empty and keep the deploy command `npx wrangler deploy`. `wrangler.jsonc` tells Cloudflare to serve the `public/` folder.
 
 ## Rules you can tune
 
