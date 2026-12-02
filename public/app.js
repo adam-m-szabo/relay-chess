@@ -302,6 +302,7 @@ async function renderProfile() {
   const md = mode;
   $('pMode').textContent = md === 'solo' ? 'Solo practice stats, kept on this device.' : 'Relay stats, from games shared with other players.';
   $('pComm').textContent = '';
+  const rb = $('pReset'); rb.hidden = md !== 'solo'; rb.textContent = 'Clear solo practice'; rb.dataset.armed = '';
   if (md === 'solo') {
     const p = solo.prof, W = {won:0, drawn:0, lost:0, ongoing:0};
     for (const v of Object.values(p.games)) { const r = v.r; if (!r) W.ongoing++; else if (r === '1/2-1/2') W.drawn++; else if ((r === '1-0') === (v.c === 'w')) W.won++; else W.lost++; }
@@ -319,6 +320,14 @@ async function renderProfile() {
 /* ---------- tabs, modes and start-up ---------- */
 function tab(p) { $('vPlay').hidden = p !== 'play'; $('vProf').hidden = p !== 'profile'; $('tPlay').classList.toggle('on', p === 'play'); $('tProf').classList.toggle('on', p === 'profile'); if (p === 'profile') renderProfile(); }
 $('tPlay').onclick = () => tab('play'); $('tProf').onclick = () => tab('profile');
+$('pReset').onclick = () => {
+  const b = $('pReset');
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to delete your solo games and stats'; return; }
+  if (busy || (locked && $('next').disabled)) return;
+  solo = {games:[], i:0, prof:blankProf()}; saveSolo();
+  renderProfile();
+  if (mode === 'solo') nextPosition();
+};
 function setMode(m, quiet) {
   if (busy || (locked && $('next').disabled)) return;
   if (m === 'relay' && !sb) return;
@@ -340,6 +349,11 @@ $('mRelay').onclick = () => setMode('relay'); $('mSolo').onclick = () => setMode
     if (!window.supabase || !cfg.supabaseUrl) throw new Error('Supabase not available');
     const client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
     let {data:{session}} = await client.auth.getSession();
+    if (session) {
+      // A saved guest may have been deleted by a database reset: start a new guest then.
+      const {error} = await client.auth.getUser();
+      if (error && (error.status === 401 || error.status === 403)) { await client.auth.signOut({scope:'local'}).catch(() => {}); session = null; }
+    }
     if (!session) {
       const {data, error} = await client.auth.signInAnonymously();
       if (error) throw error;

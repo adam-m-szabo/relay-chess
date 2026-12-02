@@ -23,6 +23,10 @@ Scoring uses the Lichess formulas: the win-% drop caused by the move gives the a
 3. **Config**: `public/config.js` holds the Supabase project URL and publishable key. Both are public by design.
 4. **Hosting**: in Cloudflare, go to Compute → Workers & Pages → Create application, import this repository, leave the build command empty and keep the deploy command `npx wrangler deploy`. `wrangler.jsonc` tells Cloudflare to serve the `public/` folder.
 
+## Fresh start
+
+To wipe all shared games and ratings (for example after testing), run `supabase/reset.sql` in the SQL Editor. It keeps the tables and rules, so the site keeps working. One optional line in it also removes every guest player. Solo stats live on each device; clear them from the Profile tab in Solo mode.
+
 ## Rules you can tune
 
 In `supabase/schema.sql`:
