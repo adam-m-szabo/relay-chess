@@ -25,6 +25,22 @@ function pieceSvg(type, color) {
   return `<svg class="pc ${color}" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 50) scale(1.16) translate(-50 ${P.dy - 50})">${P.d}</g></svg>`;
 }
 
+let sb = null, uid = null, mode = 'solo';
+let cur = null, chess = null, orient = 'w', sel = null, pending = null, locked = false, pre = null, busy = false;
+
+const blankProf = () => ({moves:0,accSum:0,counts:{best:0,good:0,inaccuracy:0,blunder:0},games:{},recent:[]});
+/* solo: three games kept on this device; the engine plays the "other players" */
+const SOLO_KEY = 'relaychess-solo-v1';
+let solo = {games:[], i:0, prof:blankProf()};
+try { const s = JSON.parse(localStorage.getItem(SOLO_KEY) || 'null'); if (s && Array.isArray(s.games)) solo = {...solo, ...s, prof:{...blankProf(), ...s.prof}}; } catch (e) {}
+const saveSolo = () => { try { localStorage.setItem(SOLO_KEY, JSON.stringify(solo)); } catch (e) {} };
+const meId = () => mode === 'solo' ? 'me' : uid;
+
+const uo = u => { const o = {from:u.slice(0,2), to:u.slice(2,4)}; if (u[4]) o.promotion = u[4]; return o; };
+const build = ms => { const c = new Chess(); for (const u of ms) { if (!c.move(uo(u))) throw new Error('Illegal move in game: ' + u); } return c; };
+let noteKey = '';
+const note = (t, key = '') => { const n = $('note'); n.hidden = !t; n.textContent = t || ''; noteKey = t ? key : ''; };
+
 /* ---------- engine (Stockfish 10, asm.js, in a worker) ---------- */
 const SF = ['https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js','https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js'];
 const eng = {w:null, on:null, q:Promise.resolve(), ready:null, failed:false};
