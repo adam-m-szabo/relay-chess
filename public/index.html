@@ -22,7 +22,7 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,650&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500;7..72,650&display=swap" rel="stylesheet">
 <style>
 /* Relay Chess — e-ink look.
    Paper and ink, hairline rules, no gradients. One accent: deep red, used only for
@@ -32,7 +32,7 @@
   --paper: #ecebe6;  --paper-2: #e2e1db;  --card: #f5f4f0;
   --ink: #161616;    --ink-2: #44433f;    --mute: #6b6a65;   --rule: #c8c6bf;
   --sq-l: #f5f4f0;   --sq-d: #bab8b0;     --hatch: rgba(22,22,22,.09);
-  --pw-fill: #fbfaf7; --pw-line: #161616; --pb-fill: #161616; --pb-edge: transparent;
+  --pw-fill: #fbfaf7; --pw-line: #161616; --pb-fill: #161616; --pb-edge: #f5f4f0;
   --last: rgba(22,22,22,.13);
   --red: #a10f1e;    --glow: rgba(214,22,44,.55);
   --best: #2c6b5a;   --good: #36598a;     --inac: #8e6410;   --blun: #a10f1e;
@@ -68,12 +68,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- header ---------- */
 .top {
   display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "brand ctrls theme";
-  align-items: center; gap: 12px 16px; max-width: 1080px; margin: 0 auto; padding: 16px 24px;
+  align-items: center; gap: 12px 16px; max-width: 1240px; margin: 0 auto; padding: 16px 24px;
   border-bottom: 1px solid var(--rule);
 }
 .brand { grid-area: brand; } .ctrls { grid-area: ctrls; } #theme { grid-area: theme; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 20px; letter-spacing: -.01em; }
-.brand .k { font-family: "Noto Sans Symbols 2", serif; font-size: 24px; line-height: 1; }
+.brand .k { width: 26px; height: 26px; }
 .ctrls { display: flex; align-items: center; gap: 8px; }
 .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--r); padding: 2px; background: var(--card); }
 .seg button {
@@ -90,19 +90,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 :root[data-theme=light] .i-sun, :root[data-theme=dark] .i-moon { display: none; }
 
 .note {
-  max-width: 1080px; margin: 16px auto 0; padding: 12px 16px; border: 1px solid var(--rule);
+  max-width: 1192px; margin: 16px auto 0; padding: 12px 16px; border: 1px solid var(--rule);
   border-left-width: 1px; border-radius: var(--r); background: var(--card); color: var(--ink-2); font-size: 14px;
   width: calc(100% - 48px);
 }
 
 /* ---------- layout ---------- */
-main { max-width: 1080px; margin: 0 auto; padding: 24px; }
-.stage { display: grid; grid-template-columns: minmax(0, 600px) minmax(280px, 1fr); gap: 32px; align-items: start; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px; }
+.stage { display: grid; grid-template-columns: minmax(0, min(760px, calc(100vh - 160px))) minmax(280px, 1fr); gap: 32px; align-items: start; }
 .side { display: grid; gap: 16px; }
 @media (max-width: 880px) {
   .stage { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .boardwrap { max-width: 600px; width: 100%; margin: 0 auto; }
-  .side { max-width: 600px; width: 100%; margin: 0 auto; }
+  .boardwrap { max-width: 720px; width: 100%; margin: 0 auto; }
+  .side { max-width: 720px; width: 100%; margin: 0 auto; }
 }
 @media (max-width: 620px) {
   .top { grid-template-columns: 1fr auto; grid-template-areas: "brand theme" "ctrls ctrls"; padding: 12px 16px; }
@@ -122,6 +122,15 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px; }
 .dot.w { background: var(--pw-fill); } .dot.b { background: var(--ink); }
 
 .boardwrap { position: relative; }
+.bframe { position: relative; }
+#marks { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); z-index: 4; pointer-events: none; overflow: visible; }
+#marks .arrow { opacity: .62; }
+#marks .arrow.preview { opacity: .38; }
+#marks .ring { fill: none; stroke-width: 6; opacity: .75; }
+:root { --mark-1: #161616; --mark-2: #a10f1e; --mark-3: #2c6b5a; --mark-4: #36598a; }
+:root[data-theme=dark] { --mark-1: #e8e6e0; --mark-2: #ff4155; --mark-3: #74c2a9; --mark-4: #93b4e2; }
+.marks-hint { margin-top: 8px; font-size: 13px; color: var(--mute); }
+@media (hover: none) { .marks-hint { display: none; } }
 .board {
   display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%;
   border: 2px solid var(--ink); border-radius: 2px; background: var(--sq-l);
@@ -135,12 +144,14 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px; }
 .sq.last::before { content: ""; position: absolute; inset: 0; background: var(--last); }
 .sq.chk::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--glow) 0, transparent 68%); }
 
-/* pieces: an SVG per square, measured so the ink sits exactly in the middle */
+/* pieces: an original geometric SVG set, centred on its square */
 .pc { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; pointer-events: none; }
-.pc text { font-family: "Noto Sans Symbols 2", serif; }
-.pc .base { fill: var(--pw-fill); }
-.pc .line { fill: var(--pw-line); }
-.pc.b .solid { fill: var(--pb-fill); stroke: var(--pb-edge); stroke-width: 1.6px; paint-order: stroke; }
+.pc .body { stroke-linejoin: round; }
+.pc .cut { fill: none; stroke-linecap: round; stroke-width: 2.4; }
+.pc.w .body { fill: var(--pw-fill); stroke: var(--pw-line); stroke-width: 2.6; }
+.pc.w .cut { stroke: var(--pw-line); stroke-width: 2.6; } .pc.w .eye { fill: var(--pw-line); }
+.pc.b .body { fill: var(--pb-fill); stroke: var(--pb-edge); stroke-width: 2; }
+.pc.b .cut { stroke: var(--pb-edge); } .pc.b .eye { fill: var(--pb-edge); }
 
 /* selected piece lifts off the board */
 .sq.sel .pc { animation: lift .16s cubic-bezier(.2,.7,.3,1) both; }
@@ -234,7 +245,7 @@ td .chip { font-size: 12px; padding: 2px 10px; }
   .stack td.num { text-align: start; }
 }
 
-.foot { max-width: 1080px; margin: 0 auto; padding: 24px 24px 48px; text-align: center; color: var(--mute); font-size: 13px; border-top: 1px solid var(--rule); }
+.foot { max-width: 1240px; margin: 0 auto; padding: 24px 24px 48px; text-align: center; color: var(--mute); font-size: 13px; border-top: 1px solid var(--rule); }
 
 @media (prefers-reduced-motion: reduce) {
   .sq.sel .pc { animation-duration: .01s; }
@@ -245,7 +256,7 @@ td .chip { font-size: 12px; padding: 2px 10px; }
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="k" aria-hidden="true">&#9822;&#xFE0E;</span>Relay Chess</div>
+  <div class="brand"><svg class="k" viewBox="0 0 100 100" aria-hidden="true"><path d="M35 75C34 64 38 57 45 51C39 51.5 33 53 29.5 50C26.5 47.5 27 43 30 40.5L43 29C44 23 47.5 18.5 52 17L55 22.5C66 25 73 35 73 50C73 60 70 68 67 75Z M25 78h50v8H25Z" fill="currentColor"/></svg>Relay Chess</div>
   <div class="ctrls">
     <div class="seg" role="group" aria-label="Mode"><button id="mRelay" type="button">Relay</button><button id="mSolo" type="button">Solo</button></div>
     <div class="seg" role="group" aria-label="View"><button id="tPlay" class="on" type="button">Play</button><button id="tProf" type="button">Profile</button></div>
@@ -261,8 +272,12 @@ td .chip { font-size: 12px; padding: 2px 10px; }
   <div class="stage">
     <div class="boardwrap">
       <div id="meta" class="meta"><span><span class="spin"></span>Finding you a position…</span></div>
-      <div id="board" class="board" aria-label="Chess board"></div>
-      <div id="promo" class="promo" hidden><div id="promoBtns"></div></div>
+      <div class="bframe">
+        <div id="board" class="board" aria-label="Chess board"></div>
+        <svg id="marks" viewBox="0 0 800 800" aria-hidden="true"></svg>
+        <div id="promo" class="promo" hidden><div id="promoBtns"></div></div>
+      </div>
+      <p class="marks-hint">Right-click and drag to draw arrows, right-click a square to circle it, left-click to clear. Hold Shift, Ctrl or Alt for other colours.</p>
     </div>
     <div class="side">
       <div id="act" class="act"><span class="hint">Loading the board…</span></div>
@@ -300,6 +315,7 @@ td .chip { font-size: 12px; padding: 2px 10px; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="explain.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

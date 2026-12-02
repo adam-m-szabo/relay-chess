@@ -7,49 +7,23 @@ const GLY = {k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const PNAME = {k:'king',q:'queen',r:'rook',b:'bishop',n:'knight',p:'pawn'};
 const LAB = {best:['Best','var(--best)'],good:['Good','var(--good)'],inaccuracy:['Inaccuracy','var(--inac)'],blunder:['Blunder','var(--blun)']};
 const FILES = 'abcdefgh';
-/* Pieces are drawn as SVG text. Each symbol is measured once the font has loaded, so its
-   ink is placed exactly in the centre of the square, whatever the platform's font metrics. */
-const OUT = {k:'\u2654',q:'\u2655',r:'\u2656',b:'\u2657',n:'\u2658',p:'\u2659'};
-const FS = 78;
-let GPOS = null;
-function measurePieces() {
-  try {
-    const c = document.createElement('canvas').getContext('2d');
-    c.font = `${FS}px "Noto Sans Symbols 2"`;
-    const out = {};
-    for (const t in GLY) {
-      const m = c.measureText(GLY[t]);
-      const a = m.actualBoundingBoxAscent, d = m.actualBoundingBoxDescent, l = m.actualBoundingBoxLeft, r = m.actualBoundingBoxRight;
-      if (!(a + d > 10) || !(l + r > 10)) return null;
-      out[t] = {x: 50 + (l - r) / 2, y: 50 + (a - d) / 2};
-    }
-    return out;
-  } catch (e) { return null; }
-}
+/* Pieces: an original geometric set drawn as SVG on a 100×100 grid. Each piece is shifted
+   (dy) so its outline is centred exactly in the square. "body" parts are filled, "cut" parts
+   are detail lines, "eye" is the knight's eye. */
+const BASE = '<rect class="body" x="25" y="75" width="50" height="9" rx="3"/>';
+const COLLAR = (x, y, w) => `<rect class="body" x="${x}" y="${y}" width="${w}" height="6" rx="3"/>`;
+const PIECES = {
+  p: {dy: -6.5, d: '<path class="body" d="M35 75C37 66 42 60 43 56H57C58 60 63 66 65 75Z"/><circle class="body" cx="50" cy="40" r="11"/>' + COLLAR(39, 51, 22) + BASE},
+  r: {dy: -4.5, d: '<path class="body" d="M33 75L36 48H64L67 75Z"/><path class="body" d="M30 45V25H39V31H45.5V25H54.5V31H61V25H70V45Z"/>' + COLLAR(31, 44, 38) + BASE},
+  b: {dy: 1, d: '<path class="body" d="M37 75C40 68 44 63 44 59H56C56 63 60 68 63 75Z"/><circle class="body" cx="50" cy="19.5" r="4.5"/><path class="body" d="M50 21C59 28 64 36 64 43C64 51 58 55 50 55C42 55 36 51 36 43C36 36 41 28 50 21Z"/><path class="cut" d="M55 31L47 41"/>' + COLLAR(38, 54, 24) + BASE},
+  n: {dy: -0.5, d: '<path class="body" d="M35 75C34 64 38 57 45 51C39 51.5 33 53 29.5 50C26.5 47.5 27 43 30 40.5L43 29C44 23 47.5 18.5 52 17L55 22.5C66 25 73 35 73 50C73 60 70 68 67 75Z"/><circle class="eye" cx="48.5" cy="33" r="2.6"/><path class="cut" d="M61 29C65.5 35 67.5 42 67.5 50"/>' + BASE},
+  q: {dy: -2, d: '<path class="body" d="M35 75L41 54H59L65 75Z"/><path class="body" d="M36 54L30 31L41 43L44.5 26L50 41L55.5 26L59 43L70 31L64 54Z"/><circle class="body" cx="30" cy="29" r="3.6"/><circle class="body" cx="44.5" cy="24" r="3.6"/><circle class="body" cx="55.5" cy="24" r="3.6"/><circle class="body" cx="70" cy="29" r="3.6"/>' + COLLAR(36, 51, 28) + BASE},
+  k: {dy: 0.5, d: '<path class="body" d="M35 75L41 54H59L65 75Z"/><path class="body" d="M37 54C31 46 32 35 41 35C45.5 35 48.5 38.5 50 42C51.5 38.5 54.5 35 59 35C68 35 69 46 63 54Z"/><path class="body" d="M47.5 15h5v6h6v5h-6v9h-5v-9h-6v-5h6Z"/>' + COLLAR(36, 51, 28) + BASE},
+};
 function pieceSvg(type, color) {
-  const g = (GPOS && GPOS[type]) || {x: 50 - FS * .37, y: 50 + FS * .34};
-  const at = `x="${g.x.toFixed(2)}" y="${g.y.toFixed(2)}" font-size="${FS}"`;
-  return `<svg class="pc ${color}" viewBox="0 0 100 100" aria-hidden="true">` +
-    (color === 'w'
-      ? `<text class="base" ${at}>${GLY[type]}\uFE0E</text><text class="line" ${at}>${OUT[type]}\uFE0E</text>`
-      : `<text class="solid" ${at}>${GLY[type]}\uFE0E</text>`) + `</svg>`;
+  const P = PIECES[type];
+  return `<svg class="pc ${color}" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 50) scale(1.16) translate(-50 ${P.dy - 50})">${P.d}</g></svg>`;
 }
-
-let sb = null, uid = null, mode = 'solo';
-let cur = null, chess = null, orient = 'w', sel = null, pending = null, locked = false, pre = null, busy = false;
-
-const blankProf = () => ({moves:0,accSum:0,counts:{best:0,good:0,inaccuracy:0,blunder:0},games:{},recent:[]});
-/* solo: three games kept on this device; the engine plays the "other players" */
-const SOLO_KEY = 'relaychess-solo-v1';
-let solo = {games:[], i:0, prof:blankProf()};
-try { const s = JSON.parse(localStorage.getItem(SOLO_KEY) || 'null'); if (s && Array.isArray(s.games)) solo = {...solo, ...s, prof:{...blankProf(), ...s.prof}}; } catch (e) {}
-const saveSolo = () => { try { localStorage.setItem(SOLO_KEY, JSON.stringify(solo)); } catch (e) {} };
-const meId = () => mode === 'solo' ? 'me' : uid;
-
-const uo = u => { const o = {from:u.slice(0,2), to:u.slice(2,4)}; if (u[4]) o.promotion = u[4]; return o; };
-const build = ms => { const c = new Chess(); for (const u of ms) { if (!c.move(uo(u))) throw new Error('Illegal move in game: ' + u); } return c; };
-let noteKey = '';
-const note = (t, key = '') => { const n = $('note'); n.hidden = !t; n.textContent = t || ''; noteKey = t ? key : ''; };
 
 /* ---------- engine (Stockfish 10, asm.js, in a worker) ---------- */
 const SF = ['https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js','https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js'];
@@ -127,6 +101,70 @@ $('board').addEventListener('click', e => {
   }
   sel = p && p.color === chess.turn() && sel !== sq ? sq : null; render(); showAct();
 });
+/* ---------- planning marks: right-click arrows and circles, like chess.com ---------- */
+const marks = {arrows: new Map(), rings: new Map()};
+let drag = null;
+function sqFromPoint(x, y) {
+  const r = $('board').getBoundingClientRect(), inner = r.width - 4;
+  const fx = (x - r.left - 2) / inner, fy = (y - r.top - 2) / inner;
+  if (!(fx >= 0 && fx < 1 && fy >= 0 && fy < 1)) return null;
+  const j = Math.floor(fx * 8), i = Math.floor(fy * 8);
+  return (orient === 'w' ? FILES[j] : FILES[7 - j]) + (orient === 'w' ? 8 - i : i + 1);
+}
+function sqCenter(sq) {
+  const f = FILES.indexOf(sq[0]), r = +sq[1];
+  return [(orient === 'w' ? f : 7 - f) * 100 + 50, (orient === 'w' ? 8 - r : r - 1) * 100 + 50];
+}
+const markColor = e => e.shiftKey ? 2 : (e.ctrlKey || e.metaKey) ? 3 : e.altKey ? 4 : 1;
+function arrowSvg(from, to, col, preview) {
+  const [x1, y1] = sqCenter(from), [x2, y2] = sqCenter(to);
+  const dx = x2 - x1, dy = y2 - y1, adx = Math.abs(dx), ady = Math.abs(dy);
+  const knight = (adx === 100 && ady === 200) || (adx === 200 && ady === 100);
+  const pts = knight ? [[x1, y1], ady > adx ? [x1, y2] : [x2, y1], [x2, y2]] : [[x1, y1], [x2, y2]];
+  const unit = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+  const [sx, sy] = unit(pts[0], pts[1]), [ux, uy] = unit(pts[pts.length - 2], pts[pts.length - 1]);
+  const W = 17, HL = 38, HW = 44;
+  const tip = [x2 - ux * 8, y2 - uy * 8], base = [tip[0] - ux * HL, tip[1] - uy * HL];
+  const start = [x1 + sx * 22, y1 + sy * 22];
+  const line = [start, ...pts.slice(1, -1), base].map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('');
+  const px = -uy * HW / 2, py = ux * HW / 2;
+  return `<g class="arrow${preview ? ' preview' : ''}" style="color:var(--mark-${col})"><path d="${line}" fill="none" stroke="currentColor" stroke-width="${W}" stroke-linejoin="round"/>` +
+    `<path d="M${tip[0].toFixed(1)} ${tip[1].toFixed(1)}L${(base[0] + px).toFixed(1)} ${(base[1] + py).toFixed(1)}L${(base[0] - px).toFixed(1)} ${(base[1] - py).toFixed(1)}Z" fill="currentColor"/></g>`;
+}
+function drawMarks() {
+  let h = '';
+  for (const [sq, col] of marks.rings) { const [x, y] = sqCenter(sq); h += `<circle class="ring" cx="${x}" cy="${y}" r="45" style="stroke:var(--mark-${col})"/>`; }
+  for (const [k, col] of marks.arrows) h += arrowSvg(k.slice(0, 2), k.slice(2, 4), col, false);
+  if (drag && drag.to !== drag.from) h += arrowSvg(drag.from, drag.to, drag.col, true);
+  $('marks').innerHTML = h;
+}
+function clearMarks() { marks.arrows.clear(); marks.rings.clear(); drag = null; drawMarks(); }
+const toggleMark = (map, key, col) => { if (map.get(key) === col) map.delete(key); else map.set(key, col); };
+{
+  const bd = $('board');
+  bd.addEventListener('contextmenu', e => e.preventDefault());
+  bd.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse') return;
+    if (e.button === 2) {
+      const sq = sqFromPoint(e.clientX, e.clientY); if (!sq) return;
+      drag = {from: sq, to: sq, col: markColor(e)};
+      try { bd.setPointerCapture(e.pointerId); } catch (err) {}
+    } else if (e.button === 0 && (marks.arrows.size || marks.rings.size)) clearMarks();
+  });
+  bd.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const sq = sqFromPoint(e.clientX, e.clientY);
+    if (sq && sq !== drag.to) { drag.to = sq; drawMarks(); }
+  });
+  const finish = e => {
+    if (!drag || e.button !== 2) return;
+    const {from, to, col} = drag; drag = null;
+    if (from === to) toggleMark(marks.rings, from, col); else toggleMark(marks.arrows, from + to, col);
+    drawMarks();
+  };
+  bd.addEventListener('pointerup', finish);
+  bd.addEventListener('pointercancel', () => { drag = null; drawMarks(); });
+}
 function askPromo(from, to, c) {
   const box = $('promoBtns');
   box.innerHTML = ['q','r','b','n'].map(t => `<button type="button" data-p="${t}" aria-label="Promote to ${PNAME[t]}">${pieceSvg(t, c)}</button>`).join('');
@@ -156,6 +194,7 @@ function showMeta() {
 function loadGame(id, g) {
   cur = {id, moves:[...(g.moves || [])], sans:[...(g.sans || [])], by:[...(g.by || [])], botNote:g.botNote || ''};
   chess = build(cur.moves); orient = chess.turn(); sel = null; pending = null; locked = false;
+  clearMarks();
   $('res').hidden = true; render(); showMeta(); showAct();
   pre = eng.failed ? null : analyze(chess.fen(), THINK); pre && pre.catch(() => {});
 }
@@ -259,7 +298,7 @@ async function submit() {
   const bestLine = pvSan(fenB, a1.pv, 5);
   const reply = a2 ? pvSan(chess.fen(), a2.pv, 4) : [];
   const replyMv = a2 && a2.pv[0] ? new Chess(chess.fen()).move(uo(a2.pv[0])) : null;
-  const facts = {san:mv.san, color, bestSan, bestLine, reply, replyMv, before, after, label, acc, captured:mv.captured, nLegal, a1, a2, piece:mv.piece, to:mv.to, check:chess.in_check(), fenB};
+  const facts = {san:mv.san, uci:u, color, bestSan, bestLine, reply, replyMv, before, after, label, acc, captured:mv.captured, nLegal, a1, a2, piece:mv.piece, to:mv.to, check:chess.in_check(), fenB, history:cur.moves.slice(0, ply)};
   showVerdict(facts); $('next').disabled = false;
   saveRating({g:cur.id, ply, san:mv.san, best:bestSan, label, acc, color, at:Date.now()}, md);
 }
@@ -268,7 +307,9 @@ function showVerdict(f) {
   $('chip').textContent = t; $('chip').style.background = c; $('res').style.borderColor = c;
   $('pct').innerHTML = `${f.acc}<small>% accuracy</small>`;
   $('facts').innerHTML = `You played <b>${esc(f.san)}</b>` + (f.label === 'best' && f.san === f.bestSan ? ' — the engine’s top choice' : ` · best was <b>${esc(f.bestSan)}</b>`) + ` · position ${esc(fmt(f.before))} → ${esc(fmt(f.after))} for you`;
-  $('why').textContent = explain(f);
+  let text = null;
+  try { if (window.RCExplain) text = window.RCExplain.explain(f); } catch (e) { console.error(e); }
+  $('why').textContent = text || explain(f);
 }
 
 /* ---------- rule-based explanations ---------- */
@@ -375,12 +416,7 @@ $('theme').onclick = () => {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('relaychess-theme', t); } catch (e) {}
 };
-if (document.fonts && document.fonts.load) {
-  document.fonts.load(`${FS}px "Noto Sans Symbols 2"`, '\u265A\u2654').then(() => {
-    GPOS = measurePieces();
-    if (chess) render();
-  }).catch(() => {});
-}
+
 
 (async () => {
   startEngine();
